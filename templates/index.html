@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>snip.ly — URL Shortener</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --border: #1e1e2e;
+    --accent: #7c6aff;
+    --accent2: #ff6a9b;
+    --text: #e8e6ff;
+    --muted: #5a5870;
+    --success: #4ade80;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 1;
+    padding: 28px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: var(--text);
+  }
+  .logo span { color: var(--accent); }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    background: rgba(124,106,255,0.12);
+    color: var(--accent);
+    border: 1px solid rgba(124,106,255,0.25);
+    padding: 4px 10px;
+    border-radius: 100px;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    max-width: 760px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 64px 24px 40px;
+  }
+
+  h1 {
+    font-size: clamp(2.2rem, 6vw, 3.4rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    margin-bottom: 12px;
+  }
+  h1 .gradient {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 1rem;
+    margin-bottom: 48px;
+    font-weight: 400;
+  }
+
+  /* Form Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 16px;
+  }
+
+  .input-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  input[type="url"], input[type="text"] {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+    min-width: 0;
+  }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); }
+
+  .extras {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .input-label {
+    font-size: 0.72rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-bottom: 6px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  button.primary {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 14px 28px;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    white-space: nowrap;
+  }
+  button.primary:hover { opacity: 0.88; transform: translateY(-1px); }
+  button.primary:active { transform: translateY(0); }
+
+  /* Result */
+  .result {
+    display: none;
+    background: rgba(74,222,128,0.06);
+    border: 1px solid rgba(74,222,128,0.2);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-top: 16px;
+    animation: fadeIn 0.3s ease;
+  }
+  .result.show { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .result-url {
+    font-family: var(--mono);
+    font-size: 1rem;
+    color: var(--success);
+    font-weight: 500;
+  }
+  .result-url a { color: inherit; text-decoration: none; }
+  .result-url a:hover { text-decoration: underline; }
+  .copy-btn {
+    background: rgba(74,222,128,0.15);
+    border: 1px solid rgba(74,222,128,0.3);
+    color: var(--success);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  .copy-btn:hover { background: rgba(74,222,128,0.25); }
+
+  /* Error */
+  .error-msg {
+    display: none;
+    color: var(--accent2);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    margin-top: 12px;
+  }
+  .error-msg.show { display: block; }
+
+  /* URL List */
+  .section-title {
+    font-size: 0.75rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin: 40px 0 16px;
+  }
+
+  .url-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .url-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 22px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: center;
+    transition: border-color 0.2s;
+    animation: fadeIn 0.3s ease;
+  }
+  .url-item:hover { border-color: rgba(124,106,255,0.3); }
+
+  .url-item-main { overflow: hidden; }
+
+  .url-short {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .url-short a { color: inherit; text-decoration: none; }
+  .url-short a:hover { text-decoration: underline; }
+
+  .url-original {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .url-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .click-badge {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    background: rgba(124,106,255,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(124,106,255,0.2);
+    border-radius: 100px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+
+  button.stats-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.75rem;
+    font-family: var(--mono);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button.stats-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  button.del-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  button.del-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Stats Modal */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
+    max-width: 600px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    animation: slideUp 0.3s ease;
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 28px;
+  }
+  .modal-title { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.03em; }
+  .modal-sub { color: var(--muted); font-family: var(--mono); font-size: 0.75rem; margin-top: 4px; }
+  .close-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .close-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .stat-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+  }
+  .stat-num { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.04em; color: var(--accent); }
+  .stat-label { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
+
+  /* Bar chart */
+  .chart-title { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 80px; margin-bottom: 8px; }
+  .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+  .bar {
+    width: 100%;
+    background: linear-gradient(180deg, var(--accent), rgba(124,106,255,0.3));
+    border-radius: 4px 4px 0 0;
+    transition: height 0.4s ease;
+    min-height: 2px;
+  }
+  .bar-label { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+  .loading { color: var(--muted); font-family: var(--mono); font-size: 0.85rem; padding: 32px 0; text-align: center; }
+
+  @media (max-width: 500px) {
+    header { padding: 20px; }
+    .extras { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .input-group { flex-direction: column; }
+    button.primary { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">snip<span>.</span>ly</div>
+  <span class="badge">FastAPI + PostgreSQL</span>
+</header>
+
+<main>
+  <h1>Shorter links,<br><span class="gradient">smarter tracking.</span></h1>
+  <p class="subtitle">Paste a long URL and get a clean short link with click analytics.</p>
+
+  <div class="card">
+    <div class="input-group">
+      <input type="url" id="longUrl" placeholder="https://your-very-long-url.com/goes/here" />
+      <button class="primary" onclick="shortenUrl()">Shorten →</button>
+    </div>
+    <div class="extras">
+      <div>
+        <div class="input-label">Custom alias (optional)</div>
+        <input type="text" id="customCode" placeholder="my-link" />
+      </div>
+      <div>
+        <div class="input-label">Title (optional)</div>
+        <input type="text" id="title" placeholder="My awesome link" />
+      </div>
+    </div>
+    <div class="result" id="result">
+      <div class="result-url" id="resultUrl"></div>
+      <button class="copy-btn" onclick="copyUrl()">Copy</button>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div class="section-title">Recent links</div>
+  <div class="url-list" id="urlList"><div class="loading">Loading…</div></div>
+</main>
+
+<!-- Stats Modal -->
+<div class="overlay" id="statsOverlay" onclick="closeModal(event)">
+  <div class="modal" id="statsModal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modalTitle">Statistics</div>
+        <div class="modal-sub" id="modalSub"></div>
+      </div>
+      <button class="close-btn" onclick="closeStats()">✕ Close</button>
+    </div>
+    <div id="modalContent"><div class="loading">Loading stats…</div></div>
+  </div>
+</div>
+
+<script>
+  let currentShortUrl = '';
+
+  async function shortenUrl() {
+    const url = document.getElementById('longUrl').value.trim();
+    const customCode = document.getElementById('customCode').value.trim();
+    const title = document.getElementById('title').value.trim();
+    const resultEl = document.getElementById('result');
+    const errorEl = document.getElementById('errorMsg');
+
+    resultEl.classList.remove('show');
+    errorEl.classList.remove('show');
+
+    if (!url) { showError('Please enter a URL'); return; }
+
+    const body = { original_url: url };
+    if (customCode) body.custom_code = customCode;
+    if (title) body.title = title;
+
+    try {
+      const res = await fetch('/shorten', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) { showError(data.detail || 'Something went wrong'); return; }
+
+      currentShortUrl = data.short_url;
+      document.getElementById('resultUrl').innerHTML = `<a href="${data.short_url}" target="_blank">${data.short_url}</a>`;
+      resultEl.classList.add('show');
+      document.getElementById('longUrl').value = '';
+      document.getElementById('customCode').value = '';
+      document.getElementById('title').value = '';
+      loadUrls();
+    } catch (e) {
+      showError('Network error — is the server running?');
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.classList.add('show');
+  }
+
+  function copyUrl() {
+    navigator.clipboard.writeText(currentShortUrl);
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  }
+
+  async function loadUrls() {
+    const list = document.getElementById('urlList');
+    try {
+      const res = await fetch('/urls');
+      const urls = await res.json();
+      if (!urls.length) { list.innerHTML = '<div class="loading">No links yet — create one above!</div>'; return; }
+      list.innerHTML = urls.map(u => `
+        <div class="url-item" id="item-${u.short_code}">
+          <div class="url-item-main">
+            <div class="url-short"><a href="${u.short_url}" target="_blank">${u.short_url}</a></div>
+            <div class="url-original">${u.original_url}</div>
+          </div>
+          <div class="url-item-actions">
+            <span class="click-badge">${u.click_count} clicks</span>
+            <button class="stats-btn" onclick="showStats('${u.short_code}')">Stats</button>
+            <button class="del-btn" onclick="deleteUrl('${u.short_code}')">✕</button>
+          </div>
+        </div>
+      `).join('');
+    } catch {
+      list.innerHTML = '<div class="loading">Failed to load links.</div>';
+    }
+  }
+
+  async function deleteUrl(code) {
+    if (!confirm('Delete this link?')) return;
+    await fetch(`/urls/${code}`, { method: 'DELETE' });
+    loadUrls();
+  }
+
+  async function showStats(code) {
+    document.getElementById('statsOverlay').classList.add('show');
+    document.getElementById('modalTitle').textContent = `/${code}`;
+    document.getElementById('modalSub').textContent = 'Click analytics — last 7 days';
+    document.getElementById('modalContent').innerHTML = '<div class="loading">Loading stats…</div>';
+
+    try {
+      const res = await fetch(`/stats/${code}`);
+      const data = await res.json();
+      const max = Math.max(...data.clicks_by_day.map(d => d.count), 1);
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-num">${data.total_clicks}</div><div class="stat-label">Total</div></div>
+          <div class="stat-box"><div class="stat-num">${data.clicks_today}</div><div class="stat-label">Today</div></div>
+          <div class="stat-box"><div class="stat-num">${data.clicks_this_week}</div><div class="stat-label">This week</div></div>
+        </div>
+        <div class="chart-title">Clicks per day</div>
+        <div class="bar-chart">
+          ${data.clicks_by_day.map(d => `
+            <div class="bar-wrap">
+              <div class="bar" style="height:${Math.max(4, (d.count / max) * 100)}%;" title="${d.count} clicks"></div>
+              <div class="bar-label">${d.label.split(' ')[1]}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);margin-top:16px;">Original → <span style="color:var(--text)">${data.url.original_url}</span></div>
+      `;
+    } catch {
+      document.getElementById('modalContent').innerHTML = '<div class="loading">Failed to load stats.</div>';
+    }
+  }
+
+  function closeStats() { document.getElementById('statsOverlay').classList.remove('show'); }
+  function closeModal(e) { if (e.target.id === 'statsOverlay') closeStats(); }
+
+  document.getElementById('longUrl').addEventListener('keydown', e => { if (e.key === 'Enter') shortenUrl(); });
+
+  loadUrls();
+</script>
+</body>
+</html>
